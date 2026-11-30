@@ -30,6 +30,7 @@ metadata:
 4. 按 `scripts/utils/where_am_i.py` 指示一次运行一个流水线阶段。阶段执行前先读 [对应阶段说明](references/stages/04-crawl.md) 或该阶段表格中的参考文件；不要用一条命令越过岗位复核等停点。只需招呼语时，材料阶段使用 `--resume-mode skip`，发送时使用 `--no-image`。
 5. “每日目标 50”是去重、匹配和硬条件筛选后的新岗位上限，不是原始爬取量保证。爬虫 `count` 是每个关键词×城市的条数上限，`min_count` 是池子不足提示；两者不能当作最终岗位目标。岗位不足就报告实际数，不拿历史岗位补数。
    match 完成后运行 `python scripts/offer/screen_jobs.py --run-dir <run_dir> --profile assets/offer_profile.json`，以脚本输出作为本批最多 50 个岗位的清单；用 `python scripts/offer/track_jobs.py` 查看或更新求职状态。
+   筛选后运行 `python scripts/offer/resume_advice.py --run-dir <run_dir>`，根据本批岗位和结构化简历生成有 JD 与简历原文依据的岗位簇建议。
 6. 推荐岗位必须保留公司、职位、城市、岗位类型、英语要求、JD 原文证据、匹配理由、链接和核验时间。历史链接去重；关闭状态、资格或 JD 不清楚的岗位单独列出。
 7. 按显著不同的岗位簇汇总反复出现的要求，对照简历已有事实提出建议。明确区分可由简历支持、需要用户补充/核实、当前无证据。Skill 只给建议，不能改写、生成或保存定向简历。
 8. 使用筛选名单联系时，`apply.py` 必须传入 `--offer-list <run_dir>/deliver/offer_screen.json --no-image`。脚本会限定推荐名单，并检查本机联系动作、数量和附件设置。演练后由用户确认再加 `--yes`。发送状态不明时先核对，不能自动重试。将筛选、联系、投递、回复、面试和 Offer 分开记录。
