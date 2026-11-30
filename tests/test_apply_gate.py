@@ -123,6 +123,40 @@ def main():
     finally:
         shutil.rmtree(run_dir, ignore_errors=True)
 
+    print('\n=== 1b. --offer-list：只联系批准岗位，不带附件 ===')
+    run_dir = build_run_dir()
+    old_offer_profile = os.environ.get('BOSS_OFFER_PROFILE_PATH')
+    try:
+        offer_profile_path = os.path.join(run_dir, 'offer_profile.json')
+        json.dump({'contact_policy': 'send_greeting_after_screening',
+                   'contact_actions': ['greeting_only'], 'contact_max_per_run': 1,
+                   'send_attachments': False},
+                  open(offer_profile_path, 'w', encoding='utf-8'), ensure_ascii=False)
+        os.environ['BOSS_OFFER_PROFILE_PATH'] = offer_profile_path
+        approved_path = os.path.join(run_dir, 'offer_screen.json')
+        json.dump({'recommended': [{'link': 'https://zhipin.com/job/2'}]},
+                  open(approved_path, 'w', encoding='utf-8'), ensure_ascii=False)
+        code = run([run_dir, '--yes', '--no-image', '--offer-list', approved_path], apply_module)
+        check('退出码 0 且只调用一次', code == 0 and len(CALLS) == 1,
+              '实际 code=%s calls=%d' % (code, len(CALLS)))
+        if CALLS:
+            check('岗位严格匹配批准名单', list(CALLS[0]['greetings']) == ['https://zhipin.com/job/2'])
+            check('招呼模式没有附件', CALLS[0]['resume_file_path'] is None)
+
+        # 即使筛选名单批准了一条，用户本批配置不允许该联系动作也必须阻断。
+        json.dump({'contact_policy': 'review_then_confirm', 'contact_actions': [],
+                   'contact_max_per_run': 1, 'send_attachments': False},
+                  open(offer_profile_path, 'w', encoding='utf-8'), ensure_ascii=False)
+        code = run([run_dir, '--yes', '--no-image', '--offer-list', approved_path], apply_module)
+        check('未授权招呼动作被阻断', code == 1 and not CALLS,
+              '实际 code=%s calls=%d' % (code, len(CALLS)))
+    finally:
+        if old_offer_profile is None:
+            os.environ.pop('BOSS_OFFER_PROFILE_PATH', None)
+        else:
+            os.environ['BOSS_OFFER_PROFILE_PATH'] = old_offer_profile
+        shutil.rmtree(run_dir, ignore_errors=True)
+
     print('\n=== 2. 给了 --yes：调 1 次，参数按 link 对齐 ===')
     run_dir = build_run_dir()
     try:

@@ -1,7 +1,7 @@
 """Local offer workflow ledger, sharing the crawler's application database."""
 import os
 import sqlite3
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from .config import OUTPUT_DIR
 
@@ -14,7 +14,11 @@ JOB_STATUSES = {
 
 def job_id(link):
     parts = urlsplit((link or '').strip())
-    return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path.rstrip('/'), '', ''))
+    query = [(key, value) for key, value in parse_qsl(parts.query, keep_blank_values=True)
+             if key.lower() not in {'from', 'source', 'sid', 'scene', 'utm_source',
+                                    'utm_medium', 'utm_campaign'}]
+    return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path.rstrip('/'),
+                       urlencode(query, doseq=True), ''))
 
 
 def ledger_path():
@@ -189,6 +193,25 @@ def record_results(results, run_dir):
                           WHERE job_id=?''', (status, run_dir, key))
             job_status = 'contact_sent' if status == 'sent' else 'send_status_unknown'
             _change_job_status(db, key, job_status, '联系结果：%s' % status, run_dir)
+        db.commit()
+    finally:
+        db.close()
+
+
+def mark_send_status_unknown(items, run_dir, note='发送过程未返回结果，请人工核对'):
+    """Close reservations whose delivery state cannot be established."""
+    db = _connect()
+    try:
+        for item in items:
+            key = job_id(item.get('link'))
+            if not key:
+                continue
+            row = db.execute('SELECT status FROM applications WHERE job_id=?', (key,)).fetchone()
+            if not row or row[0] != 'in_progress':
+                continue
+            db.execute('''UPDATE applications SET status='needs_review', run_dir=?,
+                          updated_at=CURRENT_TIMESTAMP WHERE job_id=?''', (run_dir, key))
+            _change_job_status(db, key, 'send_status_unknown', note, run_dir)
         db.commit()
     finally:
         db.close()

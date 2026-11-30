@@ -45,7 +45,9 @@ from write_application_md import (sanitize, load_jobs, resolve_greeting,
                                   resolve_csv_row, merge, DELIVERY_MD_FILENAME)
 from render_images import parse_only, resolve_name, job_dir_name
 from resume_matcher import profile_path, deliver_dir, apply_log_path, materials_dir
-from resume_matcher.application_ledger import status_for, reserve, record_results
+from resume_matcher.application_ledger import (
+    job_id, status_for, reserve, record_results, mark_send_status_unknown,
+)
 
 # 投递入口在**模块层**导入，不在 main() 里 —— 局部 import 会遮蔽模块属性，
 # 让 test_apply_gate.py 换不掉它，于是「验证闸门」的测试反而会真的打开浏览器去投递。
@@ -433,6 +435,7 @@ def main():
                     help='跳过 verify_image.py 体检（不建议：空白图发出去比不发更糟）')
     ap.add_argument('--headless', action='store_true',
                     help='无头模式（首次需要扫码登录时别用）')
+    ap.add_argument('--offer-list', help='仅联系 offer_screen.json 中的推荐岗位')
     args = ap.parse_args()
 
     run_dir = os.path.abspath(args.run_dir)
@@ -453,6 +456,44 @@ def main():
     if not jobs:
         print('❌ qualified_jobs.json 是空的，没有岗位可投')
         return 1
+
+    offer_profile = None
+    if args.offer_list:
+        if not args.no_image or args.image:
+            print('❌ 使用 --offer-list 只允许发送招呼，必须加 --no-image 且不能指定 --image')
+            return 1
+        profile_path = os.environ.get('BOSS_OFFER_PROFILE_PATH') or os.path.join(
+            _SCRIPTS, '..', 'assets', 'offer_profile.json')
+        try:
+            with open(os.path.abspath(profile_path), encoding='utf-8-sig') as f:
+                offer_profile = json.load(f)
+            with open(os.path.abspath(args.offer_list), encoding='utf-8-sig') as f:
+                offer_data = json.load(f)
+        except (OSError, ValueError) as exc:
+            print('❌ 读取筛选名单或个人联系档案失败：%s' % exc)
+            return 1
+        approved = offer_data.get('recommended')
+        if not isinstance(approved, list) or not approved:
+            print('❌ 筛选名单没有推荐岗位')
+            return 1
+        actions = offer_profile.get('contact_actions', [])
+        if ('greeting_only' not in actions or offer_profile.get('send_attachments') is not False
+                or offer_profile.get('contact_policy') not in
+                {'review_then_confirm', 'send_greeting_after_screening'}):
+            print('❌ 联系档案未授权只发送招呼或允许附件')
+            return 1
+        max_contacts = int(offer_profile.get('contact_max_per_run') or 0)
+        if max_contacts < 1 or len(approved) > max_contacts:
+            print('❌ 推荐岗位数超过档案允许的单批联系上限（%d）' % max_contacts)
+            return 1
+        allowed_ids = {job_id(item.get('link')) for item in approved if item.get('link')}
+        jobs = [job for job in jobs if job_id(job.get('link') or job.get('url')) in allowed_ids]
+        if len(jobs) != len(allowed_ids):
+            print('❌ 筛选名单中的岗位与本批材料池不完全一致，拒绝联系')
+            return 1
+        if not jobs:
+            print('❌ 没有与筛选名单匹配的岗位')
+            return 1
 
     want_image = not args.no_image
     shared_image = None
@@ -640,15 +681,22 @@ def main():
             output_dir=run_dir,
         )
     except KeyboardInterrupt:
+        mark_send_status_unknown(selected, run_dir, '联系脚本中断，请核对 BOSS 会话后人工更新状态')
         print('\n⚠ 已中断。已投出的岗位不会撤回；日志见 %s'
               % apply_log_path(run_dir))
         return 3
 
     if not results:
+        mark_send_status_unknown(selected, run_dir, '发送器没有返回岗位结果，请人工核对')
         print('\n❌ 一个都没投出去（上面有 auto_apply_jobs 的原因）')
         return 1
 
     record_results(results, run_dir)
+    result_ids = {job_id((result.get('job') or {}).get('link') or result.get('link'))
+                  for result in results}
+    mark_send_status_unknown(
+        [job for job in selected if job_id(job.get('link')) not in result_ids], run_dir,
+        '发送器未返回该岗位结果，请人工核对')
     code = summarize(results)
     print('\n  明细日志: %s' % apply_log_path(run_dir))
     return code

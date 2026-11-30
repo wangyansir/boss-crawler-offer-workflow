@@ -28,7 +28,7 @@
 
 ## 仅生成招呼语并联系
 
-本 Skill 不生成定向简历。若用户授权了联系，可在 `materials` 阶段显式使用 `--resume-mode skip`，确保只生成招呼语；公共默认使用 `--greeting-mode default`，按模板生成，不产生模型调用。需要 AI 个性化文案时再切换 `--greeting-mode ai`，先说明会调用当前模型。只发送招呼时 `apply.py` 必须带 `--no-image`，不上传简历附件。
+本 Skill 不生成定向简历。若用户授权了联系，可在 `materials` 阶段显式使用 `--resume-mode skip`，确保只生成招呼语；公共默认使用 `--greeting-mode default`，按模板生成，不产生模型调用。需要 AI 个性化文案时再切换 `--greeting-mode ai`，先说明会调用当前模型。只发送招呼时 `apply.py` 必须带 `--offer-list <run_dir>/deliver/offer_screen.json --no-image`，不上传简历附件。
 
 `contact_policy` 允许 `review_then_confirm`（默认）或由用户在本机明确配置的有限持续授权。持续授权必须限定岗位类型、动作、批次数和附件策略。例如，明确只为筛选出的实习岗位发送招呼，不能据此自动投正式岗位或上传附件。使用者可以随时撤回本地授权。
 
@@ -66,4 +66,4 @@ python scripts/offer/track_jobs.py show --link "https://www.zhipin.com/job/职�
 
 日程由使用者自己的 Codex 自动化配置管理，不写入公共仓库。个人用户可沿用本机 18:00 的筛选计划；公共模板不预设某人的时间、城市或简历。
 
-公共档案模板使用 `contact_policy: "review_then_confirm"`。若使用者要求后续批次免逐次确认，需在本机忽略的配置中明确限定 `contact_policy`、`contact_actions`、`contact_max_per_run` 和附件策略；这不是公共默认值。任一岗位状态不明、重复或缺少有效 JD 时都不能发送。消息发送与申请、附件上传是不同授权范围。
+公共档案模板使用 `contact_policy: "review_then_confirm"`。`--offer-list` 模式会运行时读取本机档案，检查 `contact_actions`、`contact_max_per_run` 和 `send_attachments`，并只接受筛选报告中的推荐岗位。任一岗位状态不明、重复或缺少有效 JD 时都不能发送。消息发送与申请、附件上传是不同授权范围。
