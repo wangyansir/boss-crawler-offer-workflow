@@ -38,7 +38,7 @@ _ENV_ALIASES = {
 }
 
 # 支持的协议。空串或非法值会让 resolve 回落到按 base_url 自动判断。
-_PROTOCOLS = ('openai', 'anthropic')
+_PROTOCOLS = ('openai', 'anthropic', 'codex')
 
 _INT_FIELDS = ('timeout', 'max_retries', 'concurrency')
 _FLOAT_FIELDS = ('temperature',)
@@ -69,6 +69,8 @@ class LLMConfig:
 
     def require_key(self) -> 'LLMConfig':
         """没有 api_key 就抛错，并把三种配置方式打印出来。"""
+        if self.protocol == 'codex':
+            return self
         if not self.api_key:
             raise ConfigError(_missing_key_message())
         return self
@@ -263,6 +265,9 @@ def resolve(stage: Optional[str] = None, config_path: Optional[str] = None,
         kwargs['protocol'] = _detect_protocol(base)
         source['protocol'] = 'auto'
 
+    if proto == 'codex' and source.get('model') == 'default':
+        kwargs['model'] = 'default'
+
     cfg = LLMConfig(stage=stage or '', source=source, **kwargs)
     if cfg.concurrency < 1:
         cfg = replace(cfg, concurrency=1)
@@ -276,7 +281,7 @@ def describe(cfg: LLMConfig) -> str:
     rows = [
         ('protocol', cfg.protocol),
         ('base_url', cfg.base_url),
-        ('endpoint', chat_endpoint(cfg.base_url, cfg.protocol) if cfg.base_url else '(无)'),
+        ('endpoint', '(Codex CLI)' if cfg.protocol == 'codex' else chat_endpoint(cfg.base_url, cfg.protocol) if cfg.base_url else '(无)'),
         ('model', cfg.model),
         ('api_key', mask_key(cfg.api_key)),
         ('timeout', '%ss' % cfg.timeout),

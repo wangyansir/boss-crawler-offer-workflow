@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "resume_path": "",
+  "recruitment_types": [
+    "internship"
+  ],
+  "channels": [
+    "campus",
+    "experienced",
+    "both",
+    "unspecified"
+  ],
+  "cities": [],
+  "priority_cities": [],
+  "job_clusters": [],
+  "keywords": [],
+  "hard_filters": {
+    "degree": [],
+    "experience": [],
+    "salary": []
+  },
+  "english": {
+    "cet4": null
+  },
+  "availability": {
+    "start_date": null,
+    "minimum_months": null,
+    "days_per_week": null
+  },
+  "preferences": {
+    "prefer_large_employers": false
+  },
+  "daily_target": 50,
+  "per_query_limit": 10,
+  "minimum_pool_size": 10,
+  "contact_policy": "review_then_confirm",
+  "contact_max_per_run": 10,
+  "contact_actions": [
+    "greeting_only"
+  ],
+  "send_attachments": false
+}

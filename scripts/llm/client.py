@@ -13,9 +13,14 @@ import json
 import time
 import random
 import threading
+import subprocess
+import tempfile
+import urllib.error
+import urllib.request
+import socket
 from dataclasses import dataclass
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import Any, Callable, Dict, List, Optional, Sequence
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from .config import LLMConfig, resolve
 from resume_matcher import llm_usage_path
@@ -280,9 +285,31 @@ def _build_headers(cfg: LLMConfig) -> Dict[str, str]:
 
 def _post(cfg: LLMConfig, payload: Dict[str, Any]) -> Dict[str, Any]:
     """发一次请求，返回解析后的 JSON body。可重试的失败抛 _Retryable。"""
-    if requests is None:
-        raise LLMError('requests 未安装：pip install requests')
     headers = _build_headers(cfg)
+    if requests is None:
+        # Keep API mode usable in lightweight installs where the optional requests
+        # package is absent. The request remains a single JSON POST with same auth.
+        request = urllib.request.Request(
+            cfg.endpoint(), data=json.dumps(payload).encode('utf-8'),
+            headers=headers, method='POST')
+        try:
+            with urllib.request.urlopen(request, timeout=cfg.timeout) as resp:
+                raw = resp.read().decode('utf-8', errors='replace')
+        except urllib.error.HTTPError as exc:
+            raw = exc.read().decode('utf-8', errors='replace')
+            if exc.code in _RETRY_STATUS:
+                raise _Retryable('HTTP %d：%s' % (exc.code, raw[:200]),
+                                 exc.headers.get('Retry-After'))
+            raise LLMError('HTTP %d（不重试）：%s\n  endpoint=%s model=%s'
+                           % (exc.code, raw[:400], cfg.endpoint(), cfg.model),
+                           status_code=exc.code)
+        except (urllib.error.URLError, socket.timeout, TimeoutError, OSError) as exc:
+            raise _Retryable('请求失败或连接超时：%s' % exc, None)
+        try:
+            return json.loads(raw)
+        except ValueError:
+            raise _Retryable('响应不是 JSON：%s' % raw[:200], None)
+
     try:
         resp = requests.post(cfg.endpoint(), headers=headers, json=payload,
                              timeout=cfg.timeout)
@@ -304,6 +331,70 @@ def _post(cfg: LLMConfig, payload: Dict[str, Any]) -> Dict[str, Any]:
         return resp.json()
     except ValueError:
         raise _Retryable('响应不是 JSON：%s' % resp.text[:200], None)
+
+
+def _post_codex(cfg: LLMConfig, messages: List[Dict[str, str]],
+                want_json: bool) -> Tuple[str, Dict[str, Any]]:
+    """通过当前 ChatGPT 登录的 Codex CLI 完成一次模型调用。"""
+    import shutil
+
+    executable = shutil.which('codex.exe') or shutil.which('codex')
+    if not executable:
+        raise LLMError('找不到 Codex CLI。请确认 Codex 已安装并通过 ChatGPT 登录。')
+
+    prompt = '\n\n'.join(
+        '[%s]\n%s' % (message.get('role', 'user'), message.get('content', ''))
+        for message in messages
+    )
+    if want_json:
+        prompt += '\n\n只输出合法 JSON，不要解释或 Markdown 代码围栏。'
+
+    command = [
+        executable, 'exec', '--ephemeral', '--ignore-user-config',
+        '--skip-git-repo-check', '--sandbox', 'read-only',
+        '--disable', 'shell_tool', '--disable', 'hooks', '--disable', 'plugins',
+        '-c', 'web_search="disabled"', '--color', 'never', '--json', '-',
+    ]
+    env = os.environ.copy()
+    for name in ('OPENAI_API_KEY', 'OPENAI_BASE_URL', 'CODEX_API_KEY'):
+        env.pop(name, None)
+
+    try:
+        with tempfile.TemporaryDirectory(prefix='offer-workflow-codex-') as cwd:
+            result = subprocess.run(
+                command, input=prompt, text=True, encoding='utf-8',
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                cwd=cwd, env=env, timeout=cfg.timeout, check=False,
+            )
+    except subprocess.TimeoutExpired:
+        raise _Retryable('Codex CLI 调用超时（%ss）' % cfg.timeout, None)
+    except OSError as exc:
+        raise LLMError('无法启动 Codex CLI：%s' % exc)
+
+    reply = ''
+    usage: Dict[str, Any] = {}
+    for line in result.stdout.splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        item = event.get('item') or {}
+        if event.get('type') == 'turn.completed':
+            usage = event.get('usage') or {}
+        if event.get('type') == 'item.completed' and item.get('type') == 'agent_message':
+            reply = item.get('text') or ''
+    if result.returncode != 0:
+        if 'not logged in' in result.stderr.lower() or 'login' in result.stderr.lower():
+            raise LLMError('Codex 未登录 ChatGPT。请先运行 codex login。')
+        raise LLMError('Codex CLI 调用失败，退出码 %d。请检查登录状态和订阅额度。'
+                       % result.returncode)
+    if not reply.strip():
+        raise _Retryable('Codex CLI 没有返回正文', None)
+    return reply, {
+        'prompt_tokens': usage.get('input_tokens'),
+        'completion_tokens': usage.get('output_tokens'),
+        'total_tokens': (usage.get('input_tokens') or 0) + (usage.get('output_tokens') or 0),
+    }
 
 
 class _Retryable(Exception):
@@ -422,9 +513,14 @@ def _call(cfg: LLMConfig, messages: List[Dict[str, str]], *,
     retries = 0
     last = ''
     for attempt in range(cfg.max_retries + 1):
+        usage = {}
         try:
-            body = _post(cfg, payload)
-            content = _content_of(cfg, body)
+            if cfg.protocol == 'codex':
+                content, usage = _post_codex(cfg, messages, want_json)
+                body = {}
+            else:
+                body = _post(cfg, payload)
+                content = _content_of(cfg, body)
         except _Retryable as exc:
             last = str(exc)
             if attempt >= cfg.max_retries:
@@ -438,7 +534,8 @@ def _call(cfg: LLMConfig, messages: List[Dict[str, str]], *,
                                  'retries': retries, 'error': str(exc)[:300]})
             raise
 
-        usage = _usage_of(body.get('usage') or {}, cfg.protocol)
+        if cfg.protocol != 'codex':
+            usage = _usage_of(body.get('usage') or {}, cfg.protocol)
         _log_usage(run_dir, {
             'stage': stage, 'model': cfg.model, 'ok': True,
             'prompt_tokens': usage.get('prompt_tokens'),

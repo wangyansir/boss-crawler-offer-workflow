@@ -21,6 +21,8 @@ key 没配）。所以给它一个一秒钟的独立入口，跑长流程之前�
 import os
 import sys
 import argparse
+import shutil
+import subprocess
 
 _SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _SCRIPTS)
@@ -53,8 +55,8 @@ def main() -> int:
     ap.add_argument('--base-url')
     ap.add_argument('--api-key')
     ap.add_argument('--model')
-    ap.add_argument('--protocol', choices=['openai', 'anthropic'],
-                    help='协议：openai（/chat/completions）或 anthropic（/v1/messages，Claude Code 的协议）。'
+    ap.add_argument('--protocol', choices=['openai', 'anthropic', 'codex'],
+                    help='协议：openai、anthropic，或通过已登录 Codex CLI 使用 ChatGPT 订阅。'
                          '不传则按 base_url 自动判断')
     args = ap.parse_args()
 
@@ -68,7 +70,30 @@ def main() -> int:
         print('❌ 配置错误：\n%s' % exc)
         return 1
 
-    if args.quiet:
+    if cfg.protocol != 'codex' and not cfg.api_key:
+        print('❌ 没有 api_key，无法调用。')
+        print(_hint())
+        return 1
+
+    if args.no_call and cfg.protocol == 'codex':
+        executable = shutil.which('codex.exe') or shutil.which('codex')
+        if not executable:
+            print('❌ 找不到 Codex CLI，请安装 Codex 并登录 ChatGPT。')
+            return 1
+        try:
+            status = subprocess.run(
+                [executable, 'login', 'status'], capture_output=True,
+                text=True, encoding='utf-8', errors='replace', timeout=10,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            print('❌ 无法确认 Codex 登录状态。请运行 codex login status。')
+            return 1
+        login_status = status.stdout + status.stderr
+        if status.returncode or 'logged in using chatgpt' not in login_status.lower():
+            print('❌ Codex 尚未通过 ChatGPT 登录。请运行 codex login。')
+            return 1
+
+    if args.no_call and args.quiet:
         # 预检专用：配置正常只印一行。真正要排错时（非预检，或这里出错）那段完整
         # describe 表不会出现 —— 错误走上面的 except / 下面的 api_key 分支全文打印。
         print('✅ LLM 配置可用（model=%s）' % cfg.model)
@@ -92,7 +117,7 @@ def main() -> int:
             except ConfigError:
                 print('  %-9s %-28s (配置缺失)' % (name, desc))
 
-    if not cfg.api_key:
+    if cfg.protocol != 'codex' and not cfg.api_key:
         print('\n❌ 没有 api_key，无法调用。')
         print(_hint())
         return 1

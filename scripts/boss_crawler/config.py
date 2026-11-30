@@ -141,16 +141,36 @@ COMPANY_OUTPUT_DIR = os.path.join(ASSETS_DIR, 'post_data', 'company')
 # ==================== Chrome 配置 ====================
 
 co = ChromiumOptions()
-# 不手动指定浏览器路径，让 DrissionPage 自动查找 Chrome
+# 用户可通过 BOSS_BROWSER_PATH 指定 Chrome / Edge；否则尝试常见安装位置，
+# 最后由 DrissionPage 自行发现。仓库不绑定某台机器的绝对路径。
+BROWSER_PATH = os.environ.get('BOSS_BROWSER_PATH', '').strip()
+if not BROWSER_PATH:
+    _browser_candidates = []
+    if os.name == 'nt':
+        for _base in (os.environ.get('PROGRAMFILES'), os.environ.get('PROGRAMFILES(X86)'),
+                      os.environ.get('LOCALAPPDATA')):
+            if _base:
+                _browser_candidates.extend([
+                    os.path.join(_base, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+                    os.path.join(_base, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+                ])
+    else:
+        import shutil
+        for _name in ('google-chrome', 'chromium', 'chromium-browser', 'microsoft-edge', 'chrome'):
+            _found = shutil.which(_name)
+            if _found:
+                _browser_candidates.append(_found)
+    BROWSER_PATH = next((p for p in _browser_candidates if os.path.isfile(p)), '')
+if BROWSER_PATH:
+    co.set_browser_path(BROWSER_PATH)
 
-# 显式启用图片加载
+# 固定的可覆盖调试端口 + 同一持久档案，避免每轮随机端口生成临时用户数据。
+co.set_local_port(int(os.environ.get('BOSS_CDP_PORT', '9222')))
 co.no_imgs(False)
-
-# 持久化 Chrome 用户数据目录，使登录状态跨脚本运行保留
-USER_DATA_DIR = os.path.join(ASSETS_DIR, 'chrome_user_data')
+USER_DATA_DIR = os.path.abspath(os.path.expanduser(
+    os.environ.get('BOSS_BROWSER_DATA_DIR') or os.path.join(ASSETS_DIR, 'chrome_user_data')))
 os.makedirs(USER_DATA_DIR, exist_ok=True)
 co.set_argument('--user-data-dir', USER_DATA_DIR)
-
 # 隐藏自动化标识，避免网站限制
 co.set_argument('--disable-blink-features=AutomationControlled')
 

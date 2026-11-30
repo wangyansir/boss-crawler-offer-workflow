@@ -1,6 +1,6 @@
 # 运行数据在哪里
 
-> `README.md`「运行数据在哪里」的展开。Skill 目录一般在 `C:\Users\用户名\.claude\skills` 或当前项目的 `.claude\skills`。所有运行产物都落在 Skill 目录下，**每次运行独立隔离在一个时间戳子目录** `assets/<timestamp>/`（例如 `assets/2026-08-18_22-10-50/`）。
+> `README.md`「运行数据在哪里」的展开。Skill 目录由 Codex 的技能安装位置或当前项目的配置决定。所有运行产物都落在 Skill 目录下，**每次运行独立隔离在一个时间戳子目录** `assets/<timestamp>/`（例如 `assets/2026-08-18_22-10-50/`）。
 
 ## 目录何时新建、何时沿用
 

@@ -45,6 +45,7 @@ from write_application_md import (sanitize, load_jobs, resolve_greeting,
                                   resolve_csv_row, merge, DELIVERY_MD_FILENAME)
 from render_images import parse_only, resolve_name, job_dir_name
 from resume_matcher import profile_path, deliver_dir, apply_log_path, materials_dir
+from resume_matcher.application_ledger import status_for, reserve, record_results
 
 # 投递入口在**模块层**导入，不在 main() 里 —— 局部 import 会遮蔽模块属性，
 # 让 test_apply_gate.py 换不掉它，于是「验证闸门」的测试反而会真的打开浏览器去投递。
@@ -536,6 +537,20 @@ def main():
     plan, blockers, warnings = build_plan(
         run_dir, jobs, indexes, person, want_image, shared_image, greeting_override)
 
+    if args.yes:
+        available = []
+        prior = []
+        for item in plan:
+            state = status_for(item['link'])
+            (prior if state else available).append((item, state) if state else item)
+        if prior:
+            print('\n  跨批次台账中已有这些岗位，本次跳过：')
+            for item, state in prior:
+                job = item['job']
+                print('    %s - %s：%s' % (job.get('公司', job.get('company', '?')),
+                                          job.get('职位', job.get('position', '?')), state))
+        plan = available
+
     for note in warnings:
         print('  ⚠ %s' % note)
     if blockers:
@@ -599,6 +614,17 @@ def main():
         return 1
 
     selected = [item['job'] for item in plan]
+    selected, conflicts = reserve(selected, run_dir)
+    if conflicts:
+        print('  以下岗位已被另一批次占用或登记，本次跳过：')
+        for job, state in conflicts:
+            print('    %s - %s：%s' % (job.get('公司', job.get('company', '?')),
+                                      job.get('职位', job.get('position', '?')), state))
+    if not selected:
+        print('❌ 没有可安全发送的岗位')
+        return 1
+    selected_links = {job.get('link') for job in selected}
+    plan = [item for item in plan if item['job'].get('link') in selected_links]
     greetings = {item['link']: item['greeting'] for item in plan}
     images = {item['link']: item['image'] for item in plan if item['image']}
 
@@ -622,6 +648,7 @@ def main():
         print('\n❌ 一个都没投出去（上面有 auto_apply_jobs 的原因）')
         return 1
 
+    record_results(results, run_dir)
     code = summarize(results)
     print('\n  明细日志: %s' % apply_log_path(run_dir))
     return code

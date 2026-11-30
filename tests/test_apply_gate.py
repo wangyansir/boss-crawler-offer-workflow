@@ -46,6 +46,7 @@ def build_run_dir(with_greeting=True, with_image=True):
     # 放 greeting_N，deliver/（#N-公司-岗位/）放简历 PNG。旧 test 写的裸
     # profile.json + generated/ + applications/ 是预 4 桶时代的路径，apply 读不到。
     run_dir = tempfile.mkdtemp(prefix='apply_gate_')
+    os.environ['BOSS_APPLICATION_LEDGER_PATH'] = os.path.join(run_dir, 'application_ledger.sqlite3')
     state = os.path.join(run_dir, 'state')
     materials = os.path.join(run_dir, 'materials')
     os.makedirs(state)
@@ -83,6 +84,15 @@ def build_run_dir(with_greeting=True, with_image=True):
 
 def run(argv, apply_module):
     CALLS.clear()
+    # Each test invocation is isolated. Cross-run duplicate blocking has its own
+    # persistent-ledger unit test in test_offer_ledger.py.
+    ledger = os.environ.get('BOSS_APPLICATION_LEDGER_PATH')
+    if ledger:
+        for suffix in ('', '-wal', '-shm'):
+            try:
+                os.remove(ledger + suffix)
+            except FileNotFoundError:
+                pass
     sys.argv = ['apply.py'] + argv
     return apply_module.main()
 

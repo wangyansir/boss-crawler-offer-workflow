@@ -1,23 +1,27 @@
+# Python / local environments
 __pycache__/
-*.pyc
-*.pyo
+*.py[cod]
 .env
-# 本地虚拟环境（pip install -r requirements.txt 生成），不进仓库
 .venv/
-chrome_user_data/
-post_data/
+
+# This fork's runtime data is local by default; keep only checked-in templates.
 assets/*
 !assets/.gitkeep
-# LLM 配置模板要进仓库；真实配置 assets/llm_config.json 带 api_key，由上面的 assets/* 挡住。
 !assets/llm_config.example.json
+!assets/offer_profile.example.json
 
-# 简历编辑器的 Chrome profile（约 28MB）和导出的简历数据。
-# assets/* 已经覆盖了它们，这两条是防止将来挪动 assets 布局时漏掉。
+# Private browser/resume/application data
+chrome_user_data/
 showcv_profile/
 showcv-resume.json
-
-看这个
-
-.python-version
-pyproject.toml
-uv.lock
+assets/post_data/
+assets/application_ledger.sqlite3
+assets/job_tracker.sqlite3
+output/
+*.sqlite3
+*.db
+*.log
+*.csv
+*.pdf
+*.docx
+*.xlsx

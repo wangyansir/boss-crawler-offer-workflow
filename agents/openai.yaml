@@ -1,0 +1,4 @@
+interface:
+  display_name: "BOSS 求职工作流"
+  short_description: "岗位检索、筛选、简历建议与 Offer 跟踪"
+  default_prompt: "使用 $boss-crawler-offer-workflow 按我的求职档案检索并筛选岗位。"

@@ -38,7 +38,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 "..", "scripts", "utils"))
 import llm_check
 
-SECRET = 'sk-testsecret-abcdefghijklmnop-9999'
+SECRET = 'test-token-abcdefghijklmnop-9999'
 
 
 # ==================== 假 requests ====================
@@ -591,13 +591,13 @@ def main():
         # ================================================================
         print('\n=== 9. key 不外泄：报错与摘要里只有打码形态 ===')
         check('mask_key 只留前 3 后 4',
-              CF.mask_key(SECRET) == 'sk-...9999', CF.mask_key(SECRET))
+              CF.mask_key(SECRET) == 'tes...9999', CF.mask_key(SECRET))
         check('短 key 也不全露', CF.mask_key('abc123') == 'ab***', CF.mask_key('abc123'))
         check('空 key 说未设置', CF.mask_key('') == '(未设置)')
 
         described = CF.describe(cfg())
         check('describe 不含明文 key', SECRET not in described, described)
-        check('describe 含打码 key', 'sk-...9999' in described, described)
+        check('describe 含打码 key', 'tes...9999' in described, described)
         check('describe 标出每项来源', '←' in CF.describe(c4), CF.describe(c4))
 
         try:
