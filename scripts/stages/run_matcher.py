@@ -82,14 +82,16 @@ def load_profile(profile_path: str) -> ResumeProfile:
     return profile
 
 
-def run_quick_mode(profile: ResumeProfile, output_dir: str) -> None:
+def run_quick_mode(profile: ResumeProfile, output_dir: str, input_path: str = None) -> None:
     """快速模式：纯规则 6 维度评分 → 分类 → 报告"""
     print("\n" + "=" * 60)
     print("  🚀 快速模式 — 纯规则 6 维度评分")
     print("=" * 60)
 
     # 1. 加载岗位数据
-    job_files = list_available_job_files()
+    job_files = ([{'name': os.path.basename(input_path), 'path': input_path,
+                   'count': len(load_job_data([input_path]))}]
+                 if input_path else list_available_job_files())
     if not job_files:
         print("错误: 未找到岗位数据文件（assets/post_data/ 目录下无 CSV）")
         # 只在这条错误路径上导入：boss_crawler 会连带加载 DrissionPage，而快速模式
@@ -163,7 +165,8 @@ def run_quick_mode(profile: ResumeProfile, output_dir: str) -> None:
     print()
 
 
-def run_deep_prepare(profile: ResumeProfile, output_dir: str, top_n: int) -> None:
+def run_deep_prepare(profile: ResumeProfile, output_dir: str, top_n: int,
+                     input_path: str = None) -> None:
     """深度模式阶段 1：预筛选 + 保存候选"""
     from resume_matcher.deep_analysis import save_deep_candidates
 
@@ -172,7 +175,9 @@ def run_deep_prepare(profile: ResumeProfile, output_dir: str, top_n: int) -> Non
     print("=" * 60)
 
     # 1. 加载岗位数据
-    job_files = list_available_job_files()
+    job_files = ([{'name': os.path.basename(input_path), 'path': input_path,
+                   'count': len(load_job_data([input_path]))}]
+                 if input_path else list_available_job_files())
     if not job_files:
         print("错误: 未找到岗位数据文件")
         sys.exit(1)
@@ -303,6 +308,7 @@ def main():
         help='指定复用已有的运行目录名（如 2026-08-09_14-30-00），'
              '用于 --merge 时定位之前的运行目录',
     )
+    parser.add_argument('--input', help='只匹配指定 CSV/JSON 岗位文件，不扫描历史岗位目录')
 
     args = parser.parse_args()
 
@@ -349,10 +355,10 @@ def main():
 
     if args.mode == 'quick':
         with stage_timer.stage(output_dir, 'quick_match'):
-            run_quick_mode(profile, output_dir)
+            run_quick_mode(profile, output_dir, args.input)
     elif args.mode == 'deep':
         with stage_timer.stage(output_dir, 'deep_prepare'):
-            run_deep_prepare(profile, output_dir, args.top)
+            run_deep_prepare(profile, output_dir, args.top, args.input)
 
 
 if __name__ == '__main__':

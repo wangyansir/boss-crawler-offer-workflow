@@ -1,4 +1,5 @@
 import os
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -8,7 +9,7 @@ SCRIPTS = Path(__file__).resolve().parents[1] / 'scripts'
 sys.path.insert(0, str(SCRIPTS))
 from resume_matcher.application_ledger import (
     job_id, mark_send_status_unknown, register_screened, reserve, seen_job_ids,
-    set_status, status_for,
+    set_status, status_for, import_legacy_applications,
 )
 
 
@@ -58,6 +59,25 @@ class OfferLedgerTests(unittest.TestCase):
         second, blocked_again = reserve([item], 'run-2')
         self.assertEqual(second, [])
         self.assertEqual(blocked_again[0][1], 'needs_review')
+
+    def test_legacy_import_is_idempotent_and_blocks_uncertain_rows(self):
+        source = Path(self.temp.name) / 'legacy.sqlite3'
+        db = sqlite3.connect(source)
+        db.execute('''CREATE TABLE applications (
+            job_id TEXT PRIMARY KEY, company TEXT NOT NULL, position TEXT NOT NULL,
+            status TEXT NOT NULL, run_dir TEXT NOT NULL)''')
+        db.executemany('INSERT INTO applications VALUES (?, ?, ?, ?, ?)', [
+            ('https://www.zhipin.com/job/sent-1', '甲公司', '电气实习生', 'sent', 'old-run'),
+            ('https://www.zhipin.com/job/uncertain-1', '乙公司', '硬件实习生', 'in_progress', 'old-run'),
+        ])
+        db.commit()
+        db.close()
+        self.assertEqual(import_legacy_applications(source), {'imported': 2, 'skipped': 0})
+        self.assertEqual(import_legacy_applications(source), {'imported': 0, 'skipped': 2})
+        self.assertIn('https://www.zhipin.com/job/sent-1', seen_job_ids())
+        self.assertIn('https://www.zhipin.com/job/uncertain-1', seen_job_ids())
+        self.assertEqual(status_for('https://www.zhipin.com/job/sent-1'), 'sent')
+        self.assertEqual(status_for('https://www.zhipin.com/job/uncertain-1'), 'needs_review')
 
 
 if __name__ == '__main__':

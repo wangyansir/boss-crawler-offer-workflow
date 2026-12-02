@@ -53,9 +53,69 @@ def _connect():
 def seen_job_ids():
     db = _connect()
     try:
-        return {row[0] for row in db.execute('SELECT job_id FROM job_records')}
+        return ({row[0] for row in db.execute('SELECT job_id FROM job_records')} |
+                {row[0] for row in db.execute('SELECT job_id FROM applications')})
     finally:
         db.close()
+
+
+def import_legacy_applications(source_path):
+    """Import the old BOSS applications table without overwriting newer records."""
+    source_path = os.path.abspath(source_path)
+    source = sqlite3.connect('file:%s?mode=ro' % source_path.replace('\\', '/'), uri=True)
+    destination = _connect()
+    imported = 0
+    skipped = 0
+    status_map = {
+        'sent': ('sent', 'contact_sent'),
+        'applied': ('sent', 'contact_sent'),
+        'in_progress': ('needs_review', 'send_status_unknown'),
+        'needs_review': ('needs_review', 'send_status_unknown'),
+        'no_chat': ('needs_review', 'needs_review'),
+        'send_status_unknown': ('needs_review', 'send_status_unknown'),
+    }
+    try:
+        columns = {row[1] for row in source.execute('PRAGMA table_info(applications)')}
+        required = {'job_id', 'company', 'position', 'status', 'run_dir'}
+        if not required.issubset(columns):
+            raise ValueError('旧台账 applications 表字段不完整')
+        rows = source.execute('SELECT job_id, company, position, status, run_dir FROM applications')
+        destination.execute('BEGIN IMMEDIATE')
+        for link, company, position, old_status, old_run in rows:
+            key = job_id(link)
+            if not key or not key.startswith(('http://', 'https://')):
+                skipped += 1
+                continue
+            exists = destination.execute(
+                'SELECT 1 FROM job_records WHERE job_id=? UNION '
+                'SELECT 1 FROM applications WHERE job_id=? LIMIT 1', (key, key)
+            ).fetchone()
+            if exists:
+                skipped += 1
+                continue
+            app_status, job_status = status_map.get(str(old_status),
+                                                     ('needs_review', 'send_status_unknown'))
+            run_dir = 'legacy-import:%s' % (old_run or 'unknown')
+            destination.execute('''INSERT INTO applications
+                (job_id, company, position, status, run_dir)
+                VALUES (?, ?, ?, ?, ?)''',
+                (key, str(company or ''), str(position or ''), app_status, run_dir))
+            destination.execute('''INSERT INTO job_records
+                (job_id, link, company, position, status, run_dir)
+                VALUES (?, ?, ?, ?, ?, ?)''',
+                (key, key, str(company or ''), str(position or ''), job_status, run_dir))
+            destination.execute('''INSERT INTO job_events
+                (job_id, old_status, new_status, note) VALUES (?, NULL, ?, ?)''',
+                (key, job_status, '从旧版 BOSS 台账迁移，原状态=%s' % old_status))
+            imported += 1
+        destination.commit()
+    except BaseException:
+        destination.rollback()
+        raise
+    finally:
+        source.close()
+        destination.close()
+    return {'imported': imported, 'skipped': skipped}
 
 
 def register_screened(items, run_dir):

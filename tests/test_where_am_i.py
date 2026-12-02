@@ -47,7 +47,18 @@ def check(label, cond, detail=''):
 
 
 def write(run_dir, name, obj=None, raw=None):
-    path = os.path.join(run_dir, name)
+    if name in {'profile.json', 'resume_text.txt', 'profile_validation.json',
+                'crawl_params.json', 'crawl_summary.json', 'qualified_jobs.json',
+                'verify_report.json', 'apply_log.json'}:
+        path = os.path.join(run_dir, 'state', name)
+    elif name == 'matching_report.html':
+        path = os.path.join(run_dir, 'deliver', name)
+    elif name.startswith('generated/'):
+        path = os.path.join(run_dir, 'materials', name.removeprefix('generated/'))
+    elif name in {'deep_candidates.json', 'deep_results.json'}:
+        path = os.path.join(run_dir, 'intermediate', name)
+    else:
+        path = os.path.join(run_dir, name)
     parent = os.path.dirname(path)
     if parent:
         os.makedirs(parent, exist_ok=True)
@@ -103,7 +114,7 @@ def materialized(run_dir, n=2):
 def verified(run_dir, n=2, clean=True):
     """verify 跑过的痕迹。报告里存的 mtime 必须和材料实际的一致 ——
     where_am_i 判的是「查过之后有没有改」，随便填个数会被当成过期。"""
-    gen = os.path.join(run_dir, 'generated')
+    gen = os.path.join(run_dir, 'materials')
     checked = {}
     for i in range(1, n + 1):
         for name in ('greeting_%d_公司%d.txt' % (i, i), 'resume_%d_公司%d.json' % (i, i)):
@@ -119,13 +130,13 @@ def verified(run_dir, n=2, clean=True):
 
 def rendered(run_dir, n=2):
     for i in range(1, n + 1):
-        d = os.path.join(run_dir, 'applications', '公司%d-岗位%d' % (i, i))
+        d = os.path.join(run_dir, 'deliver', '公司%d-岗位%d' % (i, i))
         os.makedirs(d, exist_ok=True)
         with open(os.path.join(d, '张三-岗位%d.png' % i), 'wb') as f:
             f.write(b'\x89PNG')
 
 
-def test_deep_sequence(tmp):
+def check_deep_sequence(tmp):
     print('\n[1] 深度模式：产物逐步补齐，下一步必须逐步推进')
     run_dir = make_run(tmp, 'deep')
 
@@ -163,7 +174,7 @@ def test_deep_sequence(tmp):
     return run_dir
 
 
-def test_quick_skips_deep(tmp):
+def check_quick_skips_deep(tmp):
     print('\n[2] 快速模式：不该要求 deep / merge')
     run_dir = make_run(tmp, 'quick')
     parsed(run_dir)
@@ -185,7 +196,7 @@ def test_quick_skips_deep(tmp):
     check('全程没提 deep/merge', 'deep' not in seen and 'merge' not in seen, str(seen))
 
 
-def test_tail_steps(tmp):
+def check_tail_steps(tmp):
     print('\n[3] 流水线之外的两步：写材料 md、投递')
     run_dir = make_run(tmp, 'tail')
     parsed(run_dir)
@@ -201,7 +212,7 @@ def test_tail_steps(tmp):
     check('这一步不是 pipeline 阶段', stage_in(cmds) is None, str(cmds))
 
     for i in (1, 2):
-        d = os.path.join(run_dir, 'applications', '公司%d-岗位%d' % (i, i))
+        d = os.path.join(run_dir, 'deliver', '公司%d-岗位%d' % (i, i))
         with open(os.path.join(d, '岗位信息+招呼语.md'), 'w', encoding='utf-8') as f:
             f.write('# md')
 
@@ -220,7 +231,7 @@ def test_tail_steps(tmp):
     check('投完 → 走完了', '走完' in title, title)
 
 
-def test_llm_hint(tmp):
+def check_llm_hint(tmp):
     print('\n[4] LLM 阶段缺 api_key 时给出 llm_check')
     run_dir = make_run(tmp, 'nokey')
     old = dict(os.environ)
@@ -246,7 +257,7 @@ def test_llm_hint(tmp):
         os.environ.update(old)
 
 
-def test_verify_state(tmp):
+def check_verify_state(tmp):
     print('\n[5] verify 的状态是「有没有过期」，不是「有没有跑过」')
     run_dir = make_run(tmp, 'verify')
     parsed(run_dir)
@@ -279,7 +290,7 @@ def test_verify_state(tmp):
           any('greeting_3_公司3.txt' in n and '新的' in n for n in notes), str(notes))
 
     # 上次查出编造 → 不能推进，且要带上是哪几个岗位
-    os.remove(os.path.join(run_dir, 'generated', 'greeting_3_公司3.txt'))
+    os.remove(os.path.join(run_dir, 'materials', 'greeting_3_公司3.txt'))
     verified(run_dir, clean=False)
     _t, cmds, notes = next_of(run_dir)
     joined = '\n'.join(notes)
@@ -297,7 +308,7 @@ def test_verify_state(tmp):
     check('报告是数组也不当通过', stage_in(cmds) == 'verify', str(cmds))
 
 
-def test_robustness(tmp):
+def check_robustness(tmp):
     print('\n[6] 坏输入不崩、退出码恒为 0')
     run_dir = make_run(tmp, 'broken')
 
@@ -337,7 +348,7 @@ def run_cli(*args):
     return proc.returncode, proc.stdout.decode('utf-8', 'replace')
 
 
-def test_cli(tmp, deep_run):
+def check_cli(tmp, deep_run):
     print('\n[7] 命令行：退出码恒为 0')
     code, out = run_cli(deep_run)
     check('正常目录退出码 0', code == 0, out[-300:])
@@ -359,13 +370,13 @@ def test_cli(tmp, deep_run):
 def main():
     tmp = tempfile.mkdtemp(prefix='where_am_i_test_')
     try:
-        deep_run = test_deep_sequence(tmp)
-        test_quick_skips_deep(tmp)
-        test_tail_steps(tmp)
-        test_llm_hint(tmp)
-        test_verify_state(tmp)
-        test_robustness(tmp)
-        test_cli(tmp, deep_run)
+        deep_run = check_deep_sequence(tmp)
+        check_quick_skips_deep(tmp)
+        check_tail_steps(tmp)
+        check_llm_hint(tmp)
+        check_verify_state(tmp)
+        check_robustness(tmp)
+        check_cli(tmp, deep_run)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -381,3 +392,7 @@ def main():
 
 if __name__ == '__main__':
     sys.exit(main())
+
+
+def test_suite():
+    assert main() == 0

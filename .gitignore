@@ -9,6 +9,8 @@ assets/*
 !assets/.gitkeep
 !assets/llm_config.example.json
 !assets/offer_profile.example.json
+!assets/local_settings.example.json
+!assets/job_inbox.example.csv
 
 # Private browser/resume/application data
 chrome_user_data/
@@ -25,3 +27,4 @@ output/
 *.pdf
 *.docx
 *.xlsx
+!assets/job_inbox.example.csv

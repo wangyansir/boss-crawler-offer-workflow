@@ -48,7 +48,10 @@ def check(label, cond, detail=''):
 
 
 def write(run_dir, name, obj=None, raw=None):
-    path = os.path.join(run_dir, name)
+    bucket = 'state' if name in {'qualified_jobs.json', 'scored_jobs.json',
+                                'job_classification.json'} else 'intermediate'
+    path = os.path.join(run_dir, bucket, name)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'w', encoding='utf-8') as f:
         if raw is not None:
             f.write(raw)

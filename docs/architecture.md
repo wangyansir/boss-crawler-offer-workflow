@@ -1,4 +1,6 @@
-# 架构
+# 架构（历史版本）
+
+> 本文描述上游自动采集与投递版本。当前项目已停用文中 BOSS 登录、网页采集和自动投递路径；现行实现与数据流以仓库根目录 `SKILL.md` 和 [个性化求职工作流](../references/offer/workflow.md) 为准。
 
 > `README.md`「架构」的展开：两条运行路径共享同一套引擎，产物落到同一份目录结构。
 
@@ -114,3 +116,4 @@ boss-crawler/                         # Skill 根目录 (~/.claude/skills/boss-c
 ```
 
 > **登录 cookie 与爬取数据都在 `assets/` 下**（`assets/chrome_user_data/`、`assets/post_data/`），由脚本运行时自动创建，整个 `assets/` 已在 `.gitignore` 里。
+# 历史架构说明

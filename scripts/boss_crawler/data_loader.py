@@ -24,6 +24,22 @@ from .utils import detect_encoding, ensure_output_dir
 _auto_init_done = False
 
 
+def _valid_json_asset(file_name, data):
+    """Reject API error payloads that are valid JSON but not crawler data."""
+    if not isinstance(data, dict):
+        return False
+    zp_data = data.get('zpData')
+    if not isinstance(zp_data, dict):
+        return False
+    if file_name == 'post_data.json':
+        return isinstance(zp_data.get('position'), list) and bool(zp_data['position'])
+    if file_name == 'weizhi.json':
+        return (isinstance(zp_data.get('siteGroup'), list)
+                and isinstance(zp_data.get('hotCitySites'), list)
+                and bool(zp_data['siteGroup']))
+    return True
+
+
 def _load_json_asset(file_name, _retry=True):
     """读取 assets 下的 JSON 数据文件。
 
@@ -36,8 +52,11 @@ def _load_json_asset(file_name, _retry=True):
     try:
         encoding = detect_encoding(file_path)
         with open(file_path, 'r', encoding=encoding) as f:
-            return json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError, UnicodeDecodeError) as e:
+            data = json.load(f)
+        if not _valid_json_asset(file_name, data):
+            raise ValueError('JSON字段结构不符合%s要求' % file_name)
+        return data
+    except (FileNotFoundError, json.JSONDecodeError, UnicodeDecodeError, ValueError) as e:
         reason = type(e).__name__
         if not _retry or _auto_init_done:
             print(f"[错误] {file_path} 读取失败（{reason}），请手动运行 --update-data 后重试")
@@ -124,6 +143,8 @@ def update_json_data():
                         page_text = match.group(1)
 
                 data = json.loads(page_text)
+                if not _valid_json_asset(file_name, data):
+                    raise ValueError('响应缺少爬虫需要的 zpData 字段结构')
                 save_path = os.path.join(ASSETS_DIR, file_name)
                 with open(save_path, 'w', encoding='utf-8') as f:
                     json.dump(data, f, ensure_ascii=False, indent=2)

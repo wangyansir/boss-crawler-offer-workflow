@@ -152,6 +152,8 @@ def _crawl_timing(run_dir, name='crawl'):
 
 def main():
     """主入口函数"""
+    from .safety import block_account_automation
+    block_account_automation('网页采集、登录和数据更新')
     args = parse_args()
     run_dir = getattr(args, 'run_dir', None)
 

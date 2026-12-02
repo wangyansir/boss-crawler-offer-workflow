@@ -11,7 +11,7 @@ import time
 
 from DrissionPage import WebPage
 
-from .config import WAIT_TIMEOUT, IS_WINDOWS, ASSETS_DIR, co, sleep_config
+from .config import WAIT_TIMEOUT, IS_WINDOWS, ASSETS_DIR, USER_DATA_DIR, co, sleep_config
 from .utils import entry_cmd, script_cmd
 from resume_matcher.paths import crawl_summary_path, crawl_params_path
 
@@ -266,7 +266,7 @@ def ensure_login():
     skill 路径（stdin 不是终端）保持原行为：印 [LOGIN_NEEDED] 就返回，由 Claude 去问
     用户、再重跑本命令。判据见 _is_interactive()。
 
-    登录状态存在 assets/chrome_user_data（Chrome 用户数据目录）里，是**浏览器正常关闭
+    登录状态存在配置的浏览器用户数据目录里，是**浏览器正常关闭
     时写盘**的 —— 所以这里确认成功后要 dp.quit()。直接叉掉终端或杀进程有可能让这一次
     的 cookie 没落盘，下次爬取又得重新扫码。
 
@@ -286,7 +286,7 @@ def ensure_login():
 
         if check_login_status(dp):
             print("\n[LOGIN_OK] 检测到已登录。")
-            print("[LOGIN_OK] 登录状态已持久化保存（assets/chrome_user_data）")
+            print(f"[LOGIN_OK] 登录状态已持久化保存（{USER_DATA_DIR}）")
             dp.quit()
             _print_next_steps()
             return True
@@ -318,7 +318,7 @@ def ensure_login():
         print("\n[LOGIN_OK] 复检通过，已登录。")
         # 正常关闭浏览器把 cookie 落盘到 assets/chrome_user_data，后续爬取直接复用
         dp.quit()
-        print("[LOGIN_OK] 登录状态已写入 assets/chrome_user_data，"
+        print(f"[LOGIN_OK] 登录状态已写入 {USER_DATA_DIR}，"
               "以后爬取不用再扫码（除非 BOSS 那边把会话踢掉）。")
         _print_next_steps()
         return True

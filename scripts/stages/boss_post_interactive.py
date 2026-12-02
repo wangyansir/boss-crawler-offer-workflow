@@ -12,14 +12,9 @@ BOSS直聘交互式岗位爬虫
 import os
 import sys
 
+if __name__ == '__main__':
+    print('已停用 BOSS 采集与登录入口。请在官方 App 手动查看职位。', file=sys.stderr)
+    raise SystemExit(1)
+
 _SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _SCRIPTS)
-
-from boss_crawler import main
-
-if __name__ == '__main__':
-    # Windows 控制台是 GBK，爬虫的中文/emoji 进度输出会抛 UnicodeEncodeError
-    # 并带崩整轮采集。在入口统一改掉，调用方不必每条命令加 PYTHONIOENCODING。
-    for _stream in (sys.stdout, sys.stderr):
-        _stream.reconfigure(encoding='utf-8', errors='replace')
-    main()

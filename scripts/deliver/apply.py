@@ -38,6 +38,10 @@ import subprocess
 import unicodedata
 from types import SimpleNamespace
 
+if __name__ == '__main__':
+    print('已停用自动联系和投递。请在 BOSS 官方 App 手动联系。', file=sys.stderr)
+    raise SystemExit(1)
+
 _SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _SCRIPTS)
 
@@ -412,6 +416,9 @@ def summarize(results):
 def main():
     for stream in (sys.stdout, sys.stderr):        # Windows 控制台是 GBK
         stream.reconfigure(encoding='utf-8', errors='replace')
+
+    print('已停用自动联系和投递。请在 BOSS 官方 App 手动联系；本 Skill 可生成招呼草稿。', file=sys.stderr)
+    return 1
 
     ap = argparse.ArgumentParser(
         description='执行投递。不给 --yes 只演练，不做任何浏览器操作。',

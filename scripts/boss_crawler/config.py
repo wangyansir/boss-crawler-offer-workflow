@@ -7,6 +7,7 @@
 import os
 import random
 import time
+import json
 
 from DrissionPage import ChromiumOptions
 
@@ -140,10 +141,23 @@ COMPANY_OUTPUT_DIR = os.path.join(ASSETS_DIR, 'post_data', 'company')
 
 # ==================== Chrome 配置 ====================
 
+# Local browser settings let an installation reuse an existing crawler profile
+# without putting machine-specific paths in the public repository. Environment
+# variables take precedence for one-off runs and scheduled tasks.
+_LOCAL_SETTINGS_PATH = os.path.join(ASSETS_DIR, 'local_settings.json')
+try:
+    with open(_LOCAL_SETTINGS_PATH, 'r', encoding='utf-8') as _settings_file:
+        _LOCAL_SETTINGS = json.load(_settings_file)
+    if not isinstance(_LOCAL_SETTINGS, dict):
+        _LOCAL_SETTINGS = {}
+except (OSError, ValueError):
+    _LOCAL_SETTINGS = {}
+
 co = ChromiumOptions()
 # 用户可通过 BOSS_BROWSER_PATH 指定 Chrome / Edge；否则尝试常见安装位置，
 # 最后由 DrissionPage 自行发现。仓库不绑定某台机器的绝对路径。
-BROWSER_PATH = os.environ.get('BOSS_BROWSER_PATH', '').strip()
+BROWSER_PATH = (os.environ.get('BOSS_BROWSER_PATH') or
+                str(_LOCAL_SETTINGS.get('browser_path') or '')).strip()
 if not BROWSER_PATH:
     _browser_candidates = []
     if os.name == 'nt':
@@ -165,12 +179,22 @@ if BROWSER_PATH:
     co.set_browser_path(BROWSER_PATH)
 
 # 固定的可覆盖调试端口 + 同一持久档案，避免每轮随机端口生成临时用户数据。
-co.set_local_port(int(os.environ.get('BOSS_CDP_PORT', '9222')))
+co.set_local_port(int(os.environ.get('BOSS_CDP_PORT') or
+                      _LOCAL_SETTINGS.get('cdp_port') or 9222))
 co.no_imgs(False)
 USER_DATA_DIR = os.path.abspath(os.path.expanduser(
-    os.environ.get('BOSS_BROWSER_DATA_DIR') or os.path.join(ASSETS_DIR, 'chrome_user_data')))
+    os.environ.get('BOSS_BROWSER_DATA_DIR') or
+    _LOCAL_SETTINGS.get('browser_data_dir') or
+    os.path.join(ASSETS_DIR, 'chrome_user_data')))
 os.makedirs(USER_DATA_DIR, exist_ok=True)
 co.set_argument('--user-data-dir', USER_DATA_DIR)
+# Keep the automation profile isolated from the user's normal Edge startup tabs
+# and extensions. This profile is only for BOSS login and crawler sessions.
+co.set_argument('--disable-extensions')
+co.set_argument('--no-first-run')
+co.set_argument('--no-default-browser-check')
+co.set_pref('session.restore_on_startup', 4)
+co.set_pref('session.startup_urls', [])
 # 隐藏自动化标识，避免网站限制
 co.set_argument('--disable-blink-features=AutomationControlled')
 

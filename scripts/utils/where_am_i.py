@@ -30,6 +30,7 @@ import argparse
 
 _SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _SCRIPTS)
+sys.path.insert(0, os.path.join(_SCRIPTS, 'verify'))
 
 from resume_matcher import (                        # noqa: E402  (sys.path 之后)
     profile_path, resume_text_path, profile_validation_path,

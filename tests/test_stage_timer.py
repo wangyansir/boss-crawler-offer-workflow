@@ -45,7 +45,7 @@ def run(*args):
     return proc.returncode, proc.stdout.decode('utf-8', 'replace')
 
 
-def test_api(tmp):
+def check_api(tmp):
     print('\n[1] Python API')
     import stage_timer
 
@@ -70,7 +70,7 @@ def test_api(tmp):
     return run_dir
 
 
-def test_cli(run_dir):
+def check_cli(run_dir):
     print('\n[2] 命令行 mark / report')
     code, out = run(os.path.join(HERE, 'stage_timer.py'), 'mark', run_dir, 'stage_a')
     check('CLI mark 成功', code == 0, out)
@@ -87,7 +87,7 @@ def test_cli(run_dir):
     check('5m00s 格式化正确', '5m00s' in out, out)
 
 
-def test_never_crashes(tmp):
+def check_never_crashes(tmp):
     print('\n[3] 埋点失败不带崩业务')
     import stage_timer
 
@@ -103,9 +103,9 @@ def test_never_crashes(tmp):
 def main():
     tmp = tempfile.mkdtemp(prefix='stage_timer_test_')
     try:
-        run_dir = test_api(tmp)
-        test_cli(run_dir)
-        test_never_crashes(tmp)
+        run_dir = check_api(tmp)
+        check_cli(run_dir)
+        check_never_crashes(tmp)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -121,3 +121,7 @@ def main():
 
 if __name__ == '__main__':
     sys.exit(main())
+
+
+def test_suite():
+    assert main() == 0

@@ -3,6 +3,7 @@
 """Validate, classify, deduplicate and cap the ranked BOSS job pool."""
 import argparse
 import csv
+import hashlib
 import json
 import os
 import re
@@ -116,6 +117,9 @@ def load_jobs(path):
     data = json.loads(path.read_text(encoding='utf-8-sig'))
     if isinstance(data, list):
         return data
+    tiers = [data.get(key) for key in ('tier1', 'tier2', 'tier3', 'tier4')]
+    if any(isinstance(tier, list) for tier in tiers):
+        return [job for tier in tiers if isinstance(tier, list) for job in tier]
     for key in ('qualified_jobs', 'jobs', 'recommended'):
         if isinstance(data.get(key), list):
             return data[key]
@@ -238,10 +242,21 @@ def main():
     target = args.target or int(profile.get('daily_target', 50))
     if not 1 <= target <= 50:
         parser.error('档案 daily_target 必须在 1 到 50 之间')
-    result = screen(load_jobs(input_path), profile, target, seen_job_ids())
     output = Path(args.output) if args.output else run_dir / 'deliver' / 'offer_screen.json'
+    manifest = output.with_suffix('.source.json')
+    digest = hashlib.sha256(input_path.read_bytes() + profile_path.read_bytes()).hexdigest()
+    if output.exists() or manifest.exists():
+        if not output.exists() or not manifest.exists():
+            parser.error('本批已有不完整产物。请检查后使用新的 run-dir，避免覆盖记录')
+        previous = json.loads(manifest.read_text(encoding='utf-8'))
+        if previous.get('sha256') != digest:
+            parser.error('本批输入已变化。请使用新的 run-dir 保留旧报告和去重记录')
+        print('本批报告已存在且输入未变化，保留原报告：%s' % output)
+        return 0
+    result = screen(load_jobs(input_path), profile, target, seen_job_ids())
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8')
+    manifest.write_text(json.dumps({'sha256': digest}, indent=2), encoding='utf-8')
     register_screened(result['recommended'] + result['review'], str(run_dir))
     csv_path = output.with_suffix('.csv')
     fields = ['rank', '公司', '职位', '城市', 'employment_type', 'channel',

@@ -7,6 +7,7 @@
 import argparse
 
 from .utils import entry_cmd
+from .safety import block_account_automation
 
 
 def parse_args():
@@ -93,3 +94,7 @@ def parse_args():
 
     args = parser.parse_args()
     return args
+
+
+def main():
+    block_account_automation('网页采集、登录和数据更新')
