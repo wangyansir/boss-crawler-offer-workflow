@@ -27,11 +27,12 @@
 - API 模式只通过模拟/单元测试验证，当前未做真实请求，因为没有配置 API 凭证。
 - `scripts/verify_public_repo.py` 扫描 215 个公开文件，通过，未发现已知个人身份数据、密钥或本机绝对路径。
 
-## 待处理
+## 后续可实测（需要使用者提供材料/凭证）
 
 1. 使用者手动整理并放入 `assets/job_inbox.csv` 后，验证真实岗位 CSV 导入、匹配和排序。当前仓库没有真实新岗位 CSV，不能据此给出今日岗位清单。
 2. 若要验证 API 实际连通性，需要使用者自行配置供应商 API 密钥；Codex/ChatGPT 模式已做无请求登录预检，尚未做实际模型生成测试。
-3. 公开发布已完成。仓库为 `wangyansir/boss-crawler-offer-workflow`，默认分支 `main`；后续个人改动推到 `personal` 远端，`origin` 保留上游 `zhansan379/boss-crawler-skill` 仅用于追溯来源。
+
+发布已完成：仓库为 `wangyansir/boss-crawler-offer-workflow`，默认分支 `main`；后续个人改动推到 `personal` 远端，`origin` 保留上游 `zhansan379/boss-crawler-skill` 仅用于追溯来源。
 
 ## 输入格式
 
