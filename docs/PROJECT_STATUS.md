@@ -20,6 +20,7 @@
 ## 已运行与已验证
 
 - 全量 `pytest`：**134 passed**，1 条 PyPDF2 弃用提示。
+- GitHub Actions `tests`：修正 Windows 控制台对中文安全提示转义后的测试断言；修复提交 `fb6a314` 的 Windows CI 已完成并通过。
 - 新增历史台账迁移定向测试通过；迁移脚本编译通过，真实旧台账导入 52 条并验证幂等。
 - 模拟岗位端到端流程跑通：匹配、筛选、建议、招呼草稿与同批重复运行复用结果。
 - `scripts/utils/llm_check.py --no-call --quiet` 通过，验证本机 Codex/ChatGPT 登录模式配置；没有发送模型请求。
@@ -30,7 +31,7 @@
 
 1. 使用者手动整理并放入 `assets/job_inbox.csv` 后，验证真实岗位 CSV 导入、匹配和排序。当前仓库没有真实新岗位 CSV，不能据此给出今日岗位清单。
 2. 若要验证 API 实际连通性，需要使用者自行配置供应商 API 密钥；Codex/ChatGPT 模式已做无请求登录预检，尚未做实际模型生成测试。
-3. 无待处理发布项。后续改动继续推到个人 `personal` 远端；`origin` 保留上游 `zhansan379/boss-crawler-skill`，用于追溯来源，不向上游推送。
+3. 公开发布已完成。仓库为 `wangyansir/boss-crawler-offer-workflow`，默认分支 `main`；后续个人改动推到 `personal` 远端，`origin` 保留上游 `zhansan379/boss-crawler-skill` 仅用于追溯来源。
 
 ## 输入格式
 
