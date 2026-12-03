@@ -3,6 +3,7 @@ name: boss-crawler-offer-workflow
 description: 基于使用者手动导入的 BOSS 职位数据，筛选实习、校招、社招等岗位，匹配简历并给出按岗位方向分类的改进建议，跟踪联系、投递、回复和 Offer。用户想进行求职筛选、岗位比较、简历建议或进度跟踪时使用。
 metadata:
   short-description: BOSS 求职检索与 Offer 跟踪
+  author: Wang Yan (@wangyansir)
 ---
 
 # BOSS 求职工作流

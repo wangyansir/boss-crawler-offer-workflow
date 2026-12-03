@@ -1,6 +1,6 @@
 # BOSS 求职工作流 Skill
 
-这是我从 [boss-crawler-skill](https://github.com/zhansan379/boss-crawler-skill) 接着做的个人项目。原来的采集流程是一个不错的起点，但职位抓下来之后，求职里真正花时间的事还在后面：岗位是不是实习、地点和到岗时间合不合适、英语要求是不是硬门槛，以及联系过之后有没有回复。
+这是我开发并维护的一套个性化求职工作流 Skill。我想把筛岗位、对 JD、看简历差距、整理招呼草稿和跟踪后续进展，放到一条能连续使用的本地流程里。设计时我参考了 [boss-crawler-skill](https://github.com/zhansan379/boss-crawler-skill) 的分阶段处理、岗位 CSV 和匹配框架，并按自己的求职需求重新整理了使用流程。
 
 我想把这些步骤放进同一条能接着跑的工作流里，而不是每次重新翻职位、再凭记忆找上次做到哪。账号出现短封后，我把日常流程改为手动整理岗位、本地筛选匹配和人工联系，减少自动化操作账号的风险。
 
@@ -51,4 +51,4 @@ python scripts/utils/llm_check.py --no-call
 
 ## 上游与许可证
 
-本仓库保留上游项目的来源说明，并继续按其 README 声明的 MIT 许可分发。原始项目为 [zhansan379/boss-crawler-skill](https://github.com/zhansan379/boss-crawler-skill)。本仓库增加了 Codex/ChatGPT 模式、跨平台浏览器配置、求职档案、招聘类型筛选和岗位进度工作流。
+作者与维护者：**Wang Yan（[@wangyansir](https://github.com/wangyansir)）**。这是我开发的独立求职 Skill 仓库；其中沿用或改编的上游代码，继续按 MIT 许可保留原作者版权和来源说明。框架参考：[zhansan379/boss-crawler-skill](https://github.com/zhansan379/boss-crawler-skill)。
